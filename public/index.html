@@ -65,6 +65,10 @@
   .link.red { color: var(--danger); }
   .more { margin-top: 10px; display: none; }
   .job.open .more { display: block; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-bottom: 10px; }
+  .fields label { font-size: .75rem; color: var(--muted); display: block; }
+  .fields label:first-child { grid-column: 1 / -1; }
+  .fields input { width: 100%; margin-top: 2px; }
   .more textarea { width: 100%; min-height: 70px; resize: vertical; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
   .toggle { color: var(--muted); background: none; border: 0; font-size: .82rem; margin-top: 8px; padding: 0; }
@@ -178,7 +182,7 @@ function card(j) {
       <input type="checkbox" class="check" ${j.applied ? "checked" : ""} data-act="apply" data-id="${j.id}" title="Mark as applied">
       <div class="main">
         <div class="title">${esc(j.role)} <span class="sub">· ${esc(j.company)}</span></div>
-        <div class="sub">${[esc(j.location), j.pay ? esc(j.pay) : "", j.appliedDate ? "Applied " + esc(j.appliedDate) : "", j.closing ? "Closes: " + esc(j.closing) : "", j.url ? `<a href="${esc(j.url)}" target="_blank" rel="noopener">Posting ↗</a>` : ""].filter(Boolean).join(" · ")}</div>
+        <div class="sub">${[esc(j.location), j.pay ? esc(j.pay) : "", j.appliedDate ? "Applied " + esc(j.appliedDate) : "", j.closing ? "Closes: " + esc(j.closing) : "", j.url ? `<a href="${esc(j.url)}" target="_blank" rel="noopener">Posting ↗</a>` : `<button class="link" data-act="toggle" data-id="${j.id}">+ Add posting link</button>`].filter(Boolean).join(" · ")}</div>
       </div>
       <div class="right">
         ${j.resume && j.cover ? `<span class="badge">✓ Ready to send</span>` : j.resume ? `<span class="badge part">Resume ✓</span>` : j.cover ? `<span class="badge part">Cover letter ✓</span>` : ""}
@@ -188,6 +192,12 @@ function card(j) {
     <div class="docs">${doc(j, "resume", "Resume")}${doc(j, "cover", "Cover letter")}</div>
     <button class="toggle" data-act="toggle" data-id="${j.id}">${openIds.has(j.id) ? "Hide details ▲" : "Notes & details ▼"}</button>
     <div class="more">
+      <div class="fields">
+        <label>Posting link<input type="url" data-act="field" data-field="url" data-id="${j.id}" value="${esc(j.url)}" placeholder="https://"></label>
+        <label>Location<input data-act="field" data-field="location" data-id="${j.id}" value="${esc(j.location)}"></label>
+        <label>Pay<input data-act="field" data-field="pay" data-id="${j.id}" value="${esc(j.pay)}"></label>
+        <label>Closing date<input data-act="field" data-field="closing" data-id="${j.id}" value="${esc(j.closing)}"></label>
+      </div>
       <textarea data-act="notes" data-id="${j.id}" placeholder="Notes: contacts, salary range, next steps…">${esc(j.notes)}</textarea>
       <div class="row"><label class="sub">Date applied <input type="date" data-act="date" data-id="${j.id}" value="${esc(j.appliedDate)}"></label>
         ${j.found ? `<span class="sub">Found ${esc(j.found)}</span>` : ""}
@@ -248,6 +258,7 @@ document.addEventListener("change", async (e) => {
     await update(id, { status: s, applied: j.applied || ["Applied", "Interviewing", "Offer"].includes(s), appliedDate: j.appliedDate || (["Applied", "Interviewing", "Offer"].includes(s) ? today() : "") });
     render();
   } else if (act === "date") { await update(id, { appliedDate: e.target.value }); render(); }
+  else if (act === "field") { await update(id, { [e.target.dataset.field]: e.target.value.trim() }); render(); toast("Saved"); }
   else if (act === "notes") { await update(id, { notes: e.target.value }); toast("Saved"); }
 });
 $("#q").addEventListener("input", render);
