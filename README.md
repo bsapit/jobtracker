@@ -7,7 +7,7 @@ Data lives in Netlify Blobs (job list + uploaded documents, 5 MB max each).
 ## Deploy
 1. Push this folder to a new GitHub repo (e.g. `job-tracker`).
 2. Netlify > Add new site > Import from Git > pick the repo. No build command needed; publish dir is `public` (already in netlify.toml).
-3. Site settings > Environment variables > add `JOBTRACKER_PASSCODE` with a passcode of your choice. Redeploy.
+3. Site settings > Environment variables > add `JOBTRACKER_PASSCODE` with a passcode of your choice (12+ characters; a short one can trip Netlify secret scanning). Redeploy.
    (Without it, anyone with the URL could read your resumes.)
 4. Open the site, enter the passcode once (remembered in that browser).
 

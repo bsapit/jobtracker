@@ -1,6 +1,11 @@
 [build]
   publish = "public"
 
+[build.environment]
+  # The passcode lives only in Netlify's environment, never in the repo. Short passcodes appear by
+  # chance inside library files and trip the secret scanner, so skip scanning for this one key.
+  SECRETS_SCAN_OMIT_KEYS = "JOBTRACKER_PASSCODE"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
