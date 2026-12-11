@@ -54,6 +54,24 @@
   .sub a { color: var(--emerald); }
   .right { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
   .badge { font-size: .8rem; font-weight: 600; border-radius: 999px; padding: 3px 10px; background: var(--mint); color: var(--forest); }
+  .grp { margin: 18px 0 8px; color: var(--forest); font-size: .95rem; letter-spacing: .04em; text-transform: uppercase; border-bottom: 2px solid var(--sage); padding-bottom: 3px; }
+  .grp span { color: var(--muted); font-weight: 400; }
+  #printarea { display: none; }
+  @media print {
+    @page { size: landscape; margin: .5in; }
+    body { background: #fff; color: #000; font-size: 10pt; }
+    header, main, dialog, #toast { display: none !important; }
+    #printarea { display: block; }
+    #printarea h1 { font-size: 15pt; margin: 0 0 2px; }
+    #printarea p { margin: 0 0 8px; font-size: 9pt; color: #333; }
+    #printarea table { width: 100%; border-collapse: collapse; }
+    #printarea th, #printarea td { border: 1px solid #888; padding: 4px 6px; vertical-align: top; text-align: left; font-size: 9pt; }
+    #printarea th { background: #e6e6e6; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #printarea tr { page-break-inside: avoid; }
+    #printarea td.box { font-size: 13pt; text-align: center; width: 24px; }
+    #printarea td.url { font-size: 7.5pt; word-break: break-all; }
+    #printarea tr.grp td { background: #f2f2f2; font-weight: bold; text-transform: uppercase; letter-spacing: .04em; }
+  }
   .badge.part { background: #f3ecd2; color: #6b5313; }
   .docs { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
   .doc { flex: 1; min-width: 220px; border: 1px dashed var(--sage); border-radius: 10px; padding: 8px 11px; display: flex; align-items: center; gap: 8px; background: #f6faf4; }
@@ -95,7 +113,16 @@
   <div class="bar">
     <div class="tabs" id="tabs"></div>
     <input class="search" id="q" type="search" placeholder="Search company, role, notes">
+    <select id="sort" title="Sort the list">
+      <option value="original">Sort: Original order</option>
+      <option value="company">Company A–Z</option>
+      <option value="role">Role A–Z</option>
+      <option value="region">Region</option>
+      <option value="found">Date found (newest)</option>
+      <option value="status">Status</option>
+    </select>
     <button class="btn" id="add">+ Add job</button>
+    <button class="btn ghost" id="printBtn" title="Print the list as currently filtered and sorted">Print</button>
     <button class="btn ghost" id="import" title="Import from a CSV (e.g. your old spreadsheet)">Import CSV</button>
     <input type="file" id="csv" accept=".csv" hidden>
   </div>
@@ -125,6 +152,7 @@
     <div class="actions"><button class="btn">Unlock</button></div>
   </form>
 </dialog>
+<div id="printarea"></div>
 <div id="toast"></div>
 
 <script>
@@ -162,10 +190,56 @@ function render() {
   $("#stats").innerHTML = [["Total", jobs.length], ["To apply", n("To apply")], ["Applied", jobs.filter((j) => j.applied).length], ["Interviewing", n("Interviewing")]]
     .map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
   $("#tabs").innerHTML = FILTERS.map((f) => `<button class="tab ${f === filter ? "on" : ""}" data-f="${f}">${f}</button>`).join("");
+  const rows = visibleRows();
+  let html = "", last = null;
+  for (const j of rows) {
+    if (sortBy === "region" && regionOf(j) !== last) { last = regionOf(j); html += `<h3 class="grp">${esc(last)} <span>(${rows.filter((x) => regionOf(x) === last).length})</span></h3>`; }
+    html += card(j);
+  }
+  $("#list").innerHTML = rows.length ? html : `<div class="empty">${jobs.length ? "Nothing matches that filter." : "No jobs yet. Add your first one with “+ Add job”."}</div>`;
+}
+
+// Region is worked out from the Location text: whichever place name appears first wins.
+const REGION_ORDER = ["US", "Canada", "Europe", "Middle East", "Asia-Pacific", "Remote", "Not specified"];
+const STATES = "AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY";
+const REGION_PATTERNS = [
+  ["US", new RegExp(`\\b(US|USA|U\\.S\\.|United States)\\b|,\\s*(${STATES})\\b`)],
+  ["Canada", /\b(Canada|Toronto|Vancouver|Montreal|Ottawa|Calgary)\b/],
+  ["Europe", /\b(Europe|EU|Greece|Athens|Denmark|Copenhagen|Germany|Munich|Berlin|Frankfurt|UK|United Kingdom|England|London|Albania|Tirana|Prague|Czech|France|Paris|Spain|Madrid|Netherlands|Amsterdam|Ireland|Dublin|Italy|Rome|Portugal|Lisbon|Poland|Sweden|Stockholm|Norway|Oslo|Finland|Helsinki|Switzerland|Zurich|Austria|Vienna|Belgium|Brussels|Turkey|Istanbul)\b/],
+  ["Middle East", /\b(UAE|Dubai|Abu Dhabi|Qatar|Doha|Saudi|Riyadh|Bahrain|Oman|Kuwait|Jordan|Israel)\b/],
+  ["Asia-Pacific", /\b(Asia|Singapore|Hong Kong|Japan|Tokyo|China|India|Australia|Sydney|New Zealand|Korea|Thailand|Malaysia)\b/],
+];
+function regionOf(j) {
+  const loc = j.location || "";
+  let best = null, at = Infinity;
+  for (const [name, re] of REGION_PATTERNS) { const m = re.exec(loc); if (m && m.index < at) { at = m.index; best = name; } }
+  return best || (/remote/i.test(loc) ? "Remote" : "Not specified");
+}
+const cmp = (a, b) => String(a || "").localeCompare(String(b || ""), undefined, { sensitivity: "base" });
+let sortBy = (() => { try { return localStorage.getItem("jt-sort") || "original"; } catch { return "original"; } })();
+function visibleRows() {
   const q = $("#q").value.trim().toLowerCase();
   const rows = jobs.filter((j) => (filter === "All" || (filter === "Ready to send" ? !j.applied && j.resume && j.cover : bucket(j) === filter)) &&
     (!q || [j.company, j.role, j.location, j.pay, j.notes].join(" ").toLowerCase().includes(q)));
-  $("#list").innerHTML = rows.length ? rows.map(card).join("") : `<div class="empty">${jobs.length ? "Nothing matches that filter." : "No jobs yet. Add your first one with “+ Add job”."}</div>`;
+  const by = {
+    company: (a, b) => cmp(a.company, b.company) || cmp(a.role, b.role),
+    role: (a, b) => cmp(a.role, b.role) || cmp(a.company, b.company),
+    region: (a, b) => REGION_ORDER.indexOf(regionOf(a)) - REGION_ORDER.indexOf(regionOf(b)) || cmp(a.company, b.company),
+    found: (a, b) => cmp(b.found, a.found) || cmp(a.company, b.company),
+    status: (a, b) => STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status) || cmp(a.company, b.company),
+  }[sortBy];
+  return by ? [...rows].sort(by) : rows;
+}
+function printList() {
+  const rows = visibleRows(), label = { original: "original order", company: "by company", role: "by role", region: "by region", found: "newest found first", status: "by status" }[sortBy];
+  let body = "", last = null;
+  for (const j of rows) {
+    if (sortBy === "region" && regionOf(j) !== last) { last = regionOf(j); body += `<tr class="grp"><td colspan="9">${esc(last)}</td></tr>`; }
+    body += `<tr><td class="box">${j.applied ? "&#9745;" : "&#9744;"}</td><td>${esc(j.company)}</td><td>${esc(j.role)}</td><td>${esc(j.location)}</td><td>${esc(j.pay)}</td><td>${esc(j.status)}${j.appliedDate ? "<br>" + esc(j.appliedDate) : ""}</td><td>${esc(j.closing)}</td><td>${j.resume ? "R" : "–"} ${j.cover ? "C" : "–"}</td><td class="url">${esc(j.url)}</td></tr>`;
+  }
+  $("#printarea").innerHTML = `<h1>Job Tracker</h1><p>${rows.length} job${rows.length === 1 ? "" : "s"} · ${esc(filter)} · sorted ${label} · printed ${new Date().toLocaleDateString()} · R = resume attached, C = cover letter attached</p>
+    <table><thead><tr><th></th><th>Company</th><th>Role</th><th>Location</th><th>Pay</th><th>Status</th><th>Closes</th><th>Docs</th><th>Posting link</th></tr></thead><tbody>${body}</tbody></table>`;
+  window.print();
 }
 function doc(j, kind, label) {
   const f = j[kind];
@@ -262,6 +336,9 @@ document.addEventListener("change", async (e) => {
   else if (act === "notes") { await update(id, { notes: e.target.value }); toast("Saved"); }
 });
 $("#q").addEventListener("input", render);
+$("#sort").value = sortBy;
+$("#sort").addEventListener("change", (e) => { sortBy = e.target.value; try { localStorage.setItem("jt-sort", sortBy); } catch {} render(); });
+$("#printBtn").onclick = printList;
 
 $("#add").onclick = () => { $("#form").reset(); $("#dlg").showModal(); };
 $("#cancel").onclick = () => $("#dlg").close();
