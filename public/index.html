@@ -54,6 +54,7 @@
   .sub a { color: var(--emerald); }
   .right { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
   .badge { font-size: .8rem; font-weight: 600; border-radius: 999px; padding: 3px 10px; background: var(--mint); color: var(--forest); }
+  .badge.part { background: #f3ecd2; color: #6b5313; }
   .docs { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
   .doc { flex: 1; min-width: 220px; border: 1px dashed var(--sage); border-radius: 10px; padding: 8px 11px; display: flex; align-items: center; gap: 8px; background: #f6faf4; }
   .doc .lbl { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); display: block; }
@@ -103,6 +104,7 @@
     <label>Company</label><input name="company" required>
     <label>Role</label><input name="role" required>
     <label>Location</label><input name="location" placeholder="City, remote, country…">
+    <label>Pay</label><input name="pay" placeholder="e.g. $80,000 to $95,000">
     <label>Posting link</label><input name="url" type="url" placeholder="https://">
     <div class="actions">
       <button type="button" class="btn ghost" id="cancel">Cancel</button>
@@ -122,8 +124,8 @@
 <div id="toast"></div>
 
 <script>
-const STATUSES = ["Interested", "Applied", "Interviewing", "Offer", "Rejected", "Withdrawn"];
-const FILTERS = ["All", "To apply", "Applied", "Interviewing", "Closed"];
+const STATUSES = ["Interested", "Preparing", "Applied", "Interviewing", "Offer", "Rejected", "Withdrawn"];
+const FILTERS = ["All", "To apply", "Ready to send", "Applied", "Interviewing", "Closed"];
 let jobs = [], filter = "All", openIds = new Set();
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -157,8 +159,8 @@ function render() {
     .map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
   $("#tabs").innerHTML = FILTERS.map((f) => `<button class="tab ${f === filter ? "on" : ""}" data-f="${f}">${f}</button>`).join("");
   const q = $("#q").value.trim().toLowerCase();
-  const rows = jobs.filter((j) => (filter === "All" || bucket(j) === filter) &&
-    (!q || [j.company, j.role, j.location, j.notes].join(" ").toLowerCase().includes(q)));
+  const rows = jobs.filter((j) => (filter === "All" || (filter === "Ready to send" ? !j.applied && j.resume && j.cover : bucket(j) === filter)) &&
+    (!q || [j.company, j.role, j.location, j.pay, j.notes].join(" ").toLowerCase().includes(q)));
   $("#list").innerHTML = rows.length ? rows.map(card).join("") : `<div class="empty">${jobs.length ? "Nothing matches that filter." : "No jobs yet. Add your first one with “+ Add job”."}</div>`;
 }
 function doc(j, kind, label) {
@@ -176,9 +178,10 @@ function card(j) {
       <input type="checkbox" class="check" ${j.applied ? "checked" : ""} data-act="apply" data-id="${j.id}" title="Mark as applied">
       <div class="main">
         <div class="title">${esc(j.role)} <span class="sub">· ${esc(j.company)}</span></div>
-        <div class="sub">${[esc(j.location), j.appliedDate ? "Applied " + esc(j.appliedDate) : "", j.url ? `<a href="${esc(j.url)}" target="_blank" rel="noopener">Posting ↗</a>` : ""].filter(Boolean).join(" · ")}</div>
+        <div class="sub">${[esc(j.location), j.pay ? esc(j.pay) : "", j.appliedDate ? "Applied " + esc(j.appliedDate) : "", j.closing ? "Closes: " + esc(j.closing) : "", j.url ? `<a href="${esc(j.url)}" target="_blank" rel="noopener">Posting ↗</a>` : ""].filter(Boolean).join(" · ")}</div>
       </div>
       <div class="right">
+        ${j.resume && j.cover ? `<span class="badge">✓ Ready to send</span>` : j.resume ? `<span class="badge part">Resume ✓</span>` : j.cover ? `<span class="badge part">Cover letter ✓</span>` : ""}
         <select data-act="status" data-id="${j.id}">${STATUSES.map((s) => `<option ${s === j.status ? "selected" : ""}>${s}</option>`).join("")}</select>
       </div>
     </div>
@@ -187,6 +190,7 @@ function card(j) {
     <div class="more">
       <textarea data-act="notes" data-id="${j.id}" placeholder="Notes: contacts, salary range, next steps…">${esc(j.notes)}</textarea>
       <div class="row"><label class="sub">Date applied <input type="date" data-act="date" data-id="${j.id}" value="${esc(j.appliedDate)}"></label>
+        ${j.found ? `<span class="sub">Found ${esc(j.found)}</span>` : ""}
         <span style="flex:1"></span><button class="link red" data-act="del" data-id="${j.id}">Delete job</button></div>
     </div>
   </article>`;
@@ -274,12 +278,12 @@ $("#csv").onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
   const [head, ...rows] = parseCSV(await f.text());
   const col = (...names) => head.findIndex((h) => names.some((n) => h.trim().toLowerCase().includes(n)));
-  const ix = { company: col("company", "employer"), role: col("role", "title", "position"), status: col("status"), location: col("location"), url: col("url", "link"), date: col("date"), notes: col("note") };
+  const ix = { company: col("company", "employer"), role: col("role", "title", "position"), status: col("status"), location: col("location"), url: col("url", "link"), pay: col("pay", "salary"), closing: col("closing"), found: col("date found"), date: col("date applied", "applied on"), notes: col("note") };
   const get = (r, k) => (ix[k] >= 0 ? (r[ix[k]] || "").trim() : "");
   const list = rows.map((r) => {
     let status = get(r, "status"); status = STATUSES.find((s) => s.toLowerCase() === status.toLowerCase()) || (status ? "Applied" : "Interested");
     const date = get(r, "date"), applied = !!date || ["Applied", "Interviewing", "Offer", "Rejected"].includes(status);
-    return { company: get(r, "company"), role: get(r, "role"), location: get(r, "location"), url: get(r, "url"), status, applied, appliedDate: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "", notes: get(r, "notes") };
+    return { company: get(r, "company"), role: get(r, "role"), location: get(r, "location"), url: get(r, "url"), status, applied, appliedDate: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "", pay: get(r, "pay"), closing: get(r, "closing"), found: get(r, "found"), notes: get(r, "notes") };
   }).filter((j) => j.company || j.role);
   if (!list.length) return toast("No rows found. Needs a header row with Company / Role columns.");
   await api("/jobs/bulk", { method: "PUT", body: JSON.stringify(list) });
