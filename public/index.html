@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Job Tracker</title>
+<style>
+  :root {
+    /* Palette: change these and the whole app follows */
+    --bg: #eef3ec;
+    --card: #fbfdf9;
+    --ink: #17301f;
+    --muted: #5d7566;
+    --line: #d3dfd0;
+    --forest: #1e4d36;
+    --emerald: #2f8f5b;
+    --mint: #dcefe0;
+    --sage: #a8c8ad;
+    --gold: #c8962c;
+    --danger: #a4412f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { background: var(--forest); color: #f1f8ee; padding: 22px 20px 18px; }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  header h1 { margin: 0; font-size: 1.5rem; letter-spacing: .01em; }
+  header p { margin: 2px 0 0; color: var(--sage); font-size: .9rem; }
+  .stats { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .stat { background: rgba(255,255,255,.09); border-radius: 10px; padding: 8px 14px; min-width: 92px; }
+  .stat b { display: block; font-size: 1.35rem; }
+  .stat span { font-size: .75rem; color: var(--sage); text-transform: uppercase; letter-spacing: .06em; }
+  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 18px 0 12px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab { border: 1px solid var(--line); background: var(--card); color: var(--muted); padding: 6px 13px; border-radius: 999px; cursor: pointer; font: inherit; }
+  .tab.on { background: var(--emerald); border-color: var(--emerald); color: #fff; }
+  input, select, textarea { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--emerald); outline-offset: 0; border-color: var(--emerald); }
+  .search { flex: 1; min-width: 160px; }
+  button { font: inherit; cursor: pointer; }
+  .btn { background: var(--emerald); color: #fff; border: 0; border-radius: 8px; padding: 8px 15px; font-weight: 600; }
+  .btn:hover { background: var(--forest); }
+  .btn.ghost { background: transparent; color: var(--forest); border: 1px solid var(--sage); font-weight: 500; }
+  .btn.ghost:hover { background: var(--mint); }
+  .job { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--sage); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+  .job.applied { border-left-color: var(--emerald); }
+  .job.interview { border-left-color: var(--gold); }
+  .job.done { opacity: .72; }
+  .top { display: flex; gap: 14px; align-items: flex-start; }
+  .check { width: 26px; height: 26px; accent-color: var(--emerald); margin-top: 2px; flex: none; cursor: pointer; }
+  .main { flex: 1; min-width: 0; }
+  .title { font-weight: 700; font-size: 1.05rem; }
+  .sub { color: var(--muted); font-size: .88rem; }
+  .sub a { color: var(--emerald); }
+  .right { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  .badge { font-size: .8rem; font-weight: 600; border-radius: 999px; padding: 3px 10px; background: var(--mint); color: var(--forest); }
+  .docs { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .doc { flex: 1; min-width: 220px; border: 1px dashed var(--sage); border-radius: 10px; padding: 8px 11px; display: flex; align-items: center; gap: 8px; background: #f6faf4; }
+  .doc .lbl { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); display: block; }
+  .doc .fn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .doc .fn a { color: var(--forest); font-weight: 600; cursor: pointer; text-decoration: underline; }
+  .doc .none { color: #8aa090; font-style: italic; }
+  .link { background: none; border: 0; color: var(--emerald); font-weight: 600; padding: 2px 4px; }
+  .link.red { color: var(--danger); }
+  .more { margin-top: 10px; display: none; }
+  .job.open .more { display: block; }
+  .more textarea { width: 100%; min-height: 70px; resize: vertical; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  .toggle { color: var(--muted); background: none; border: 0; font-size: .82rem; margin-top: 8px; padding: 0; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+  dialog { border: 0; border-radius: 14px; padding: 22px; width: min(480px, 94vw); box-shadow: 0 20px 60px rgba(23,48,31,.35); background: var(--card); color: var(--ink); }
+  dialog::backdrop { background: rgba(23,48,31,.45); }
+  dialog h2 { margin: 0 0 12px; color: var(--forest); }
+  dialog label { display: block; font-size: .8rem; color: var(--muted); margin: 10px 0 3px; }
+  dialog input, dialog select { width: 100%; }
+  .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+  #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--forest); color: #fff; padding: 9px 16px; border-radius: 8px; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+  @media (max-width: 560px) { .top { flex-wrap: wrap; } .right { flex-direction: row; align-items: center; } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Job Tracker</h1>
+  <p>Check them off as you apply. Resume and cover letter stay with each one.</p>
+  <div class="stats" id="stats"></div>
+</div></header>
+
+<main class="wrap">
+  <div class="bar">
+    <div class="tabs" id="tabs"></div>
+    <input class="search" id="q" type="search" placeholder="Search company, role, notes">
+    <button class="btn" id="add">+ Add job</button>
+    <button class="btn ghost" id="import" title="Import from a CSV (e.g. your old spreadsheet)">Import CSV</button>
+    <input type="file" id="csv" accept=".csv" hidden>
+  </div>
+  <div id="list"></div>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="form">
+    <h2>Add a job</h2>
+    <label>Company</label><input name="company" required>
+    <label>Role</label><input name="role" required>
+    <label>Location</label><input name="location" placeholder="City, remote, country…">
+    <label>Posting link</label><input name="url" type="url" placeholder="https://">
+    <div class="actions">
+      <button type="button" class="btn ghost" id="cancel">Cancel</button>
+      <button class="btn" id="save">Add</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="pw">
+  <form method="dialog" id="pwform">
+    <h2>Passcode</h2>
+    <label>Enter your Job Tracker passcode</label>
+    <input type="password" id="pwin" autocomplete="current-password" required>
+    <div class="actions"><button class="btn">Unlock</button></div>
+  </form>
+</dialog>
+<div id="toast"></div>
+
+<script>
+const STATUSES = ["Interested", "Applied", "Interviewing", "Offer", "Rejected", "Withdrawn"];
+const FILTERS = ["All", "To apply", "Applied", "Interviewing", "Closed"];
+let jobs = [], filter = "All", openIds = new Set();
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const today = () => new Date().toISOString().slice(0, 10);
+
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2200); }
+
+async function api(path, opts = {}) {
+  const headers = { ...(opts.headers || {}), "x-passcode": localStorage.getItem("jt-pass") || "" };
+  const r = await fetch("/api" + path, { ...opts, headers });
+  if (r.status === 401) { await askPass(); return api(path, opts); }
+  if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.error || r.statusText); }
+  return r;
+}
+function askPass() {
+  return new Promise((res) => {
+    const d = $("#pw"); d.showModal();
+    $("#pwform").onsubmit = () => { localStorage.setItem("jt-pass", $("#pwin").value); $("#pwin").value = ""; res(); };
+  });
+}
+const post = (job) => api("/jobs", { method: "POST", body: JSON.stringify(job) }).then((r) => r.json());
+
+function bucket(j) {
+  if (["Rejected", "Withdrawn"].includes(j.status)) return "Closed";
+  if (["Interviewing", "Offer"].includes(j.status)) return "Interviewing";
+  return j.applied ? "Applied" : "To apply";
+}
+function render() {
+  const n = (f) => jobs.filter((j) => bucket(j) === f).length;
+  $("#stats").innerHTML = [["Total", jobs.length], ["To apply", n("To apply")], ["Applied", jobs.filter((j) => j.applied).length], ["Interviewing", n("Interviewing")]]
+    .map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+  $("#tabs").innerHTML = FILTERS.map((f) => `<button class="tab ${f === filter ? "on" : ""}" data-f="${f}">${f}</button>`).join("");
+  const q = $("#q").value.trim().toLowerCase();
+  const rows = jobs.filter((j) => (filter === "All" || bucket(j) === filter) &&
+    (!q || [j.company, j.role, j.location, j.notes].join(" ").toLowerCase().includes(q)));
+  $("#list").innerHTML = rows.length ? rows.map(card).join("") : `<div class="empty">${jobs.length ? "Nothing matches that filter." : "No jobs yet. Add your first one with “+ Add job”."}</div>`;
+}
+function doc(j, kind, label) {
+  const f = j[kind];
+  return `<div class="doc"><div class="fn"><span class="lbl">${label}</span>${f
+    ? `<a data-act="dl" data-id="${j.id}" data-kind="${kind}" title="Download">${esc(f.name)}</a>`
+    : `<span class="none">Not attached</span>`}</div>
+    <button class="link" data-act="up" data-id="${j.id}" data-kind="${kind}">${f ? "Replace" : "Attach"}</button>
+    ${f ? `<button class="link red" data-act="rm" data-id="${j.id}" data-kind="${kind}">✕</button>` : ""}</div>`;
+}
+function card(j) {
+  const cls = [j.applied ? "applied" : "", ["Interviewing", "Offer"].includes(j.status) ? "interview" : "", bucket(j) === "Closed" ? "done" : "", openIds.has(j.id) ? "open" : ""].join(" ");
+  return `<article class="job ${cls}" data-id="${j.id}">
+    <div class="top">
+      <input type="checkbox" class="check" ${j.applied ? "checked" : ""} data-act="apply" data-id="${j.id}" title="Mark as applied">
+      <div class="main">
+        <div class="title">${esc(j.role)} <span class="sub">· ${esc(j.company)}</span></div>
+        <div class="sub">${[esc(j.location), j.appliedDate ? "Applied " + esc(j.appliedDate) : "", j.url ? `<a href="${esc(j.url)}" target="_blank" rel="noopener">Posting ↗</a>` : ""].filter(Boolean).join(" · ")}</div>
+      </div>
+      <div class="right">
+        <select data-act="status" data-id="${j.id}">${STATUSES.map((s) => `<option ${s === j.status ? "selected" : ""}>${s}</option>`).join("")}</select>
+      </div>
+    </div>
+    <div class="docs">${doc(j, "resume", "Resume")}${doc(j, "cover", "Cover letter")}</div>
+    <button class="toggle" data-act="toggle" data-id="${j.id}">${openIds.has(j.id) ? "Hide details ▲" : "Notes & details ▼"}</button>
+    <div class="more">
+      <textarea data-act="notes" data-id="${j.id}" placeholder="Notes: contacts, salary range, next steps…">${esc(j.notes)}</textarea>
+      <div class="row"><label class="sub">Date applied <input type="date" data-act="date" data-id="${j.id}" value="${esc(j.appliedDate)}"></label>
+        <span style="flex:1"></span><button class="link red" data-act="del" data-id="${j.id}">Delete job</button></div>
+    </div>
+  </article>`;
+}
+
+const find = (id) => jobs.find((j) => j.id === id);
+async function update(id, patch) {
+  const j = find(id); Object.assign(j, patch);
+  try { Object.assign(j, await post(j)); } catch (e) { toast("Save failed: " + e.message); }
+}
+async function download(id, kind) {
+  try {
+    const r = await api(`/files/${id}/${kind}`); const blob = await r.blob();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = find(id)[kind].name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch (e) { toast(e.message); }
+}
+function pickFile(id, kind) {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".pdf,.doc,.docx,.txt,.rtf,.odt,.pages";
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    if (f.size > 5 * 1024 * 1024) return toast("File is over 5 MB");
+    toast("Uploading…");
+    try {
+      const r = await api(`/files/${id}/${kind}`, { method: "PUT", body: f, headers: { "x-filename": encodeURIComponent(f.name), "content-type": f.type || "application/octet-stream" } });
+      Object.assign(find(id), await r.json()); render(); toast("Attached " + f.name);
+    } catch (e) { toast("Upload failed: " + e.message); }
+  };
+  inp.click();
+}
+
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("[data-act],[data-f]"); if (!t) return;
+  if (t.dataset.f) { filter = t.dataset.f; return render(); }
+  const { act, id, kind } = t.dataset;
+  if (act === "toggle") { openIds.has(id) ? openIds.delete(id) : openIds.add(id); render(); }
+  else if (act === "dl") download(id, kind);
+  else if (act === "up") pickFile(id, kind);
+  else if (act === "rm") {
+    if (!confirm("Remove this file?")) return;
+    Object.assign(find(id), await (await api(`/files/${id}/${kind}`, { method: "DELETE" })).json()); render();
+  } else if (act === "del") {
+    if (!confirm("Delete this job and its attached files?")) return;
+    await api(`/jobs/${id}`, { method: "DELETE" }); jobs = jobs.filter((j) => j.id !== id); render();
+  }
+});
+document.addEventListener("change", async (e) => {
+  const { act, id } = e.target.dataset; if (!act) return;
+  if (act === "apply") {
+    const on = e.target.checked, j = find(id);
+    await update(id, { applied: on, appliedDate: on ? j.appliedDate || today() : "", status: on && j.status === "Interested" ? "Applied" : (!on && j.status === "Applied" ? "Interested" : j.status) });
+    render();
+  } else if (act === "status") {
+    const s = e.target.value, j = find(id);
+    await update(id, { status: s, applied: j.applied || ["Applied", "Interviewing", "Offer"].includes(s), appliedDate: j.appliedDate || (["Applied", "Interviewing", "Offer"].includes(s) ? today() : "") });
+    render();
+  } else if (act === "date") { await update(id, { appliedDate: e.target.value }); render(); }
+  else if (act === "notes") { await update(id, { notes: e.target.value }); toast("Saved"); }
+});
+$("#q").addEventListener("input", render);
+
+$("#add").onclick = () => { $("#form").reset(); $("#dlg").showModal(); };
+$("#cancel").onclick = () => $("#dlg").close();
+$("#form").onsubmit = async () => {
+  const d = Object.fromEntries(new FormData($("#form")));
+  try { jobs.unshift(await post({ ...d, status: "Interested", applied: false })); render(); toast("Added"); } catch (e) { toast(e.message); }
+};
+
+// CSV import (company, role, status, location, url, date applied, notes)
+function parseCSV(text) {
+  const rows = []; let row = [], cur = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(cur); cur = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cur); rows.push(row); row = []; cur = ""; }
+    else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter((r) => r.some((x) => x.trim()));
+}
+$("#import").onclick = () => $("#csv").click();
+$("#csv").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const [head, ...rows] = parseCSV(await f.text());
+  const col = (...names) => head.findIndex((h) => names.some((n) => h.trim().toLowerCase().includes(n)));
+  const ix = { company: col("company", "employer"), role: col("role", "title", "position"), status: col("status"), location: col("location"), url: col("url", "link"), date: col("date"), notes: col("note") };
+  const get = (r, k) => (ix[k] >= 0 ? (r[ix[k]] || "").trim() : "");
+  const list = rows.map((r) => {
+    let status = get(r, "status"); status = STATUSES.find((s) => s.toLowerCase() === status.toLowerCase()) || (status ? "Applied" : "Interested");
+    const date = get(r, "date"), applied = !!date || ["Applied", "Interviewing", "Offer", "Rejected"].includes(status);
+    return { company: get(r, "company"), role: get(r, "role"), location: get(r, "location"), url: get(r, "url"), status, applied, appliedDate: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "", notes: get(r, "notes") };
+  }).filter((j) => j.company || j.role);
+  if (!list.length) return toast("No rows found. Needs a header row with Company / Role columns.");
+  await api("/jobs/bulk", { method: "PUT", body: JSON.stringify(list) });
+  jobs = await (await api("/jobs")).json(); render(); toast(`Imported ${list.length} jobs`); e.target.value = "";
+};
+
+(async () => { try { await api("/seed", { method: "POST" }); jobs = await (await api("/jobs")).json(); } catch (e) { toast("Could not load: " + e.message); } render(); })();
+</script>
+</body>
+</html>
