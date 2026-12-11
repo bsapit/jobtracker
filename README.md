@@ -1,7 +1,7 @@
 # Job Tracker
 
 Checklist of job applications. Check each one off as you apply, and attach the resume and cover letter used for it.
-On first load it adds a starter list of target companies (once only; edit or delete freely).
+On first load it imports the 23 jobs from the Job Application Tracker CSV (once only; edit or delete freely).
 Data lives in Netlify Blobs (job list + uploaded documents, 5 MB max each).
 
 ## Deploy
@@ -10,6 +10,9 @@ Data lives in Netlify Blobs (job list + uploaded documents, 5 MB max each).
 3. Site settings > Environment variables > add `JOBTRACKER_PASSCODE` with a passcode of your choice. Redeploy.
    (Without it, anyone with the URL could read your resumes.)
 4. Open the site, enter the passcode once (remembered in that browser).
+
+## Attaching documents from Claude
+`SITE=https://yoursite.netlify.app PASS=passcode node upload.mjs "Company" "role or location or -" resume|cover file.docx`
 
 ## Local preview
 `npm install && JOBTRACKER_PASSCODE=test node dev.mjs` then open http://localhost:8888 (in-memory, resets on restart).
