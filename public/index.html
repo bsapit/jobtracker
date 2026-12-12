@@ -72,6 +72,10 @@
     #printarea td.url { font-size: 7.5pt; word-break: break-all; }
     #printarea tr.grp td { background: #f2f2f2; font-weight: bold; text-transform: uppercase; letter-spacing: .04em; }
   }
+  .master { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--gold); border-radius: 12px; padding: 10px 14px; margin: 16px 0 0; }
+  .master .mlabel { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); width: 100%; margin-bottom: -4px; }
+  .master .mfile { flex: 1; min-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+  .master .none { color: #8aa090; font-style: italic; }
   .badge.part { background: #f3ecd2; color: #6b5313; }
   .docs { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
   .doc { flex: 1; min-width: 220px; border: 1px dashed var(--sage); border-radius: 10px; padding: 8px 11px; display: flex; align-items: center; gap: 8px; background: #f6faf4; }
@@ -110,6 +114,7 @@
 </div></header>
 
 <main class="wrap">
+  <div class="master" id="master"></div>
   <div class="bar">
     <div class="tabs" id="tabs"></div>
     <input class="search" id="q" type="search" placeholder="Search company, role, notes">
@@ -282,6 +287,35 @@ function card(j) {
   </article>`;
 }
 
+// The standing resume you can grab quickly to download or upload to a job site
+let master = {};
+function renderMaster() {
+  const f = master.resume;
+  $("#master").innerHTML = `<div class="mlabel">My current resume</div>
+    <div class="mfile">${f ? `<b>${esc(f.name)}</b> <span class="sub">· ${(f.size / 1048576).toFixed(1)} MB · updated ${esc((f.uploaded || "").slice(0, 10))}</span>` : `<span class="none">No resume saved yet</span>`}</div>
+    ${f ? `<button class="btn" data-act="mdl">Download</button>` : ""}<button class="btn ghost" data-act="mup">${f ? "Replace" : "Attach"}</button>`;
+}
+async function downloadMaster() {
+  try {
+    const r = await api("/master/resume"); const blob = await r.blob();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = master.resume.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch (e) { toast(e.message); }
+}
+function pickMaster() {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".pdf,.doc,.docx,.txt,.rtf,.odt,.pages";
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    if (f.size > 5 * 1024 * 1024) return toast("File is over 5 MB");
+    toast("Uploading…");
+    try {
+      const r = await api("/master/resume", { method: "PUT", body: f, headers: { "x-filename": encodeURIComponent(f.name), "content-type": f.type || "application/octet-stream" } });
+      master = await r.json(); renderMaster(); toast("Resume saved");
+    } catch (e) { toast("Upload failed: " + e.message); }
+  };
+  inp.click();
+}
+
 const find = (id) => jobs.find((j) => j.id === id);
 async function update(id, patch) {
   const j = find(id); Object.assign(j, patch);
@@ -312,7 +346,9 @@ document.addEventListener("click", async (e) => {
   const t = e.target.closest("[data-act],[data-f]"); if (!t) return;
   if (t.dataset.f) { filter = t.dataset.f; return render(); }
   const { act, id, kind } = t.dataset;
-  if (act === "pass") { await update(id, { status: "Not a fit" }); render(); toast("Moved to the Not a fit tab"); }
+  if (act === "mdl") downloadMaster();
+  else if (act === "mup") pickMaster();
+  else if (act === "pass") { await update(id, { status: "Not a fit" }); render(); toast("Moved to the Not a fit tab"); }
   else if (act === "restore") { await update(id, { status: "Interested" }); render(); toast("Restored"); }
   else if (act === "toggle") { openIds.has(id) ? openIds.delete(id) : openIds.add(id); render(); }
   else if (act === "dl") download(id, kind);
@@ -382,7 +418,7 @@ $("#csv").onchange = async (e) => {
   jobs = await (await api("/jobs")).json(); render(); toast(`Imported ${list.length} jobs`); e.target.value = "";
 };
 
-(async () => { try { await api("/seed", { method: "POST" }); jobs = await (await api("/jobs")).json(); } catch (e) { toast("Could not load: " + e.message); } render(); })();
+(async () => { try { await api("/seed", { method: "POST" }); jobs = await (await api("/jobs")).json(); master = await (await api("/master")).json(); } catch (e) { toast("Could not load: " + e.message); } render(); renderMaster(); })();
 </script>
 </body>
 </html>
