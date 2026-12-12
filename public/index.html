@@ -156,8 +156,8 @@
 <div id="toast"></div>
 
 <script>
-const STATUSES = ["Interested", "Preparing", "Applied", "Interviewing", "Offer", "Rejected", "Withdrawn"];
-const FILTERS = ["All", "To apply", "Ready to send", "Applied", "Interviewing", "Closed"];
+const STATUSES = ["Interested", "Preparing", "Applied", "Interviewing", "Offer", "Rejected", "Withdrawn", "Not a fit"];
+const FILTERS = ["All", "To apply", "Ready to send", "Applied", "Interviewing", "Closed", "Not a fit"];
 let jobs = [], filter = "All", openIds = new Set();
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -181,13 +181,14 @@ function askPass() {
 const post = (job) => api("/jobs", { method: "POST", body: JSON.stringify(job) }).then((r) => r.json());
 
 function bucket(j) {
+  if (j.status === "Not a fit") return "Not a fit";
   if (["Rejected", "Withdrawn"].includes(j.status)) return "Closed";
   if (["Interviewing", "Offer"].includes(j.status)) return "Interviewing";
   return j.applied ? "Applied" : "To apply";
 }
 function render() {
   const n = (f) => jobs.filter((j) => bucket(j) === f).length;
-  $("#stats").innerHTML = [["Total", jobs.length], ["To apply", n("To apply")], ["Applied", jobs.filter((j) => j.applied).length], ["Interviewing", n("Interviewing")]]
+  $("#stats").innerHTML = [["Total", jobs.filter((j) => j.status !== "Not a fit").length], ["To apply", n("To apply")], ["Applied", jobs.filter((j) => j.applied).length], ["Interviewing", n("Interviewing")]]
     .map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
   $("#tabs").innerHTML = FILTERS.map((f) => `<button class="tab ${f === filter ? "on" : ""}" data-f="${f}">${f}</button>`).join("");
   const rows = visibleRows();
@@ -219,7 +220,7 @@ const cmp = (a, b) => String(a || "").localeCompare(String(b || ""), undefined, 
 let sortBy = (() => { try { return localStorage.getItem("jt-sort") || "original"; } catch { return "original"; } })();
 function visibleRows() {
   const q = $("#q").value.trim().toLowerCase();
-  const rows = jobs.filter((j) => (filter === "All" || (filter === "Ready to send" ? !j.applied && j.resume && j.cover : bucket(j) === filter)) &&
+  const rows = jobs.filter((j) => (filter === "All" ? j.status !== "Not a fit" : filter === "Ready to send" ? !j.applied && j.resume && j.cover && j.status !== "Not a fit" : bucket(j) === filter) &&
     (!q || [j.company, j.role, j.location, j.pay, j.notes].join(" ").toLowerCase().includes(q)));
   const by = {
     company: (a, b) => cmp(a.company, b.company) || cmp(a.role, b.role),
@@ -250,7 +251,7 @@ function doc(j, kind, label) {
     ${f ? `<button class="link red" data-act="rm" data-id="${j.id}" data-kind="${kind}">✕</button>` : ""}</div>`;
 }
 function card(j) {
-  const cls = [j.applied ? "applied" : "", ["Interviewing", "Offer"].includes(j.status) ? "interview" : "", bucket(j) === "Closed" ? "done" : "", openIds.has(j.id) ? "open" : ""].join(" ");
+  const cls = [j.applied ? "applied" : "", ["Interviewing", "Offer"].includes(j.status) ? "interview" : "", ["Closed", "Not a fit"].includes(bucket(j)) ? "done" : "", openIds.has(j.id) ? "open" : ""].join(" ");
   return `<article class="job ${cls}" data-id="${j.id}">
     <div class="top">
       <input type="checkbox" class="check" ${j.applied ? "checked" : ""} data-act="apply" data-id="${j.id}" title="Mark as applied">
@@ -259,6 +260,7 @@ function card(j) {
         <div class="sub">${[esc(j.location), j.pay ? esc(j.pay) : "", j.appliedDate ? "Applied " + esc(j.appliedDate) : "", j.closing ? "Closes: " + esc(j.closing) : "", j.url ? `<a href="${esc(j.url)}" target="_blank" rel="noopener">Posting ↗</a>` : `<button class="link" data-act="toggle" data-id="${j.id}">+ Add posting link</button>`].filter(Boolean).join(" · ")}</div>
       </div>
       <div class="right">
+        ${j.status === "Not a fit" ? `<button class="link" data-act="restore" data-id="${j.id}">Restore</button>` : `<button class="link red" data-act="pass" data-id="${j.id}" title="Hide this job from your list (you can restore it later)">Not a fit</button>`}
         ${j.resume && j.cover ? `<span class="badge">✓ Ready to send</span>` : j.resume ? `<span class="badge part">Resume ✓</span>` : j.cover ? `<span class="badge part">Cover letter ✓</span>` : ""}
         <select data-act="status" data-id="${j.id}">${STATUSES.map((s) => `<option ${s === j.status ? "selected" : ""}>${s}</option>`).join("")}</select>
       </div>
@@ -310,7 +312,9 @@ document.addEventListener("click", async (e) => {
   const t = e.target.closest("[data-act],[data-f]"); if (!t) return;
   if (t.dataset.f) { filter = t.dataset.f; return render(); }
   const { act, id, kind } = t.dataset;
-  if (act === "toggle") { openIds.has(id) ? openIds.delete(id) : openIds.add(id); render(); }
+  if (act === "pass") { await update(id, { status: "Not a fit" }); render(); toast("Moved to the Not a fit tab"); }
+  else if (act === "restore") { await update(id, { status: "Interested" }); render(); toast("Restored"); }
+  else if (act === "toggle") { openIds.has(id) ? openIds.delete(id) : openIds.add(id); render(); }
   else if (act === "dl") download(id, kind);
   else if (act === "up") pickFile(id, kind);
   else if (act === "rm") {
