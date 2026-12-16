@@ -104,6 +104,18 @@
   #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--forest); color: #fff; padding: 9px 16px; border-radius: 8px; opacity: 0; transition: opacity .25s; pointer-events: none; }
   #toast.show { opacity: 1; }
   @media (max-width: 560px) { .top { flex-wrap: wrap; } .right { flex-direction: row; align-items: center; } }
+  .wh { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--emerald); border-radius: 12px; padding: 10px 14px; margin: 10px 0 0; }
+  .wh > summary { cursor: pointer; font-weight: 600; color: var(--forest); }
+  .wh > summary .sub { font-weight: 400; }
+  .wh .whtop { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0 2px; }
+  .wh .whjob { border-top: 1px solid var(--line); padding: 10px 0 4px; margin-top: 10px; }
+  .wh .whhead { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .wh .whhead b { flex: 1; min-width: 200px; color: var(--forest); }
+  .wh .whaddr { color: var(--muted); font-size: .85rem; cursor: pointer; margin: 2px 0 4px; }
+  .wh ul { margin: 4px 0 6px; padding-left: 20px; }
+  .wh li { cursor: pointer; padding: 2px 4px; border-radius: 6px; margin: 1px 0; }
+  .wh li:hover, .wh .whaddr:hover { background: var(--mint); }
+  @media print { .wh { display: none; } }
 </style>
 </head>
 <body>
@@ -115,6 +127,11 @@
 
 <main class="wrap">
   <div class="master" id="master"></div>
+  <details class="wh" id="workhistory">
+    <summary>Work history to copy &amp; paste <span class="sub">· click any line to copy it</span></summary>
+    <div class="whtop"><button class="btn" data-act="whall">Copy everything</button><span class="sub">Each employer has its own copy buttons. Tap an address or a bullet to copy just that line.</span></div>
+    <div id="whbody"></div>
+  </details>
   <div class="bar">
     <div class="tabs" id="tabs"></div>
     <input class="search" id="q" type="search" placeholder="Search company, role, notes">
@@ -342,10 +359,129 @@ function pickFile(id, kind) {
   inp.click();
 }
 
+
+// Work history you can copy and paste into application forms
+const WORK_HISTORY = [
+ {
+  "title": "DFW International Airport: IOC Senior Gate Coordinator",
+  "addr": "2400 Aviation Drive, DFW Airport, TX 75261 · 972-973-1100",
+  "bullets": [
+   "Schedule DFW Board-operated aircraft parking gates and hardstand spots in the Resource Management System (RMS), maintaining real-time awareness of gate and hardstand availability",
+   "Notify airlines of gate changes and scheduling conflicts, and update Flight Information Display Systems (FIDS)",
+   "Research and recommend operational solutions for equipment changes, gate changes and cancellations on flights at Board-operated gates",
+   "Manage hardstand parking by evaluating aircraft type, size, schedule and terminal/ramp requirements",
+   "Coordinate aircraft parking and assignments during irregular operations (IROPS), including ground handling for non-DFW carriers using facilities during IROPS events",
+   "Prioritize ground service support for delayed or at-risk flights, and coordinate with carriers for prompt aircraft movement",
+   "Monitor ramp activity via CCTV for compliance with safety procedures, airport driving rules, contractual agreements and environmental requirements, and report non-compliance to the appropriate department or agency",
+   "Document and report landing fees and other airport fees for scheduled, unscheduled and charter flights",
+   "Coordinate tenant airline and charter operator deicing operations",
+   "Communicate by phone and radio with airlines, contractors, tenants, federal agencies and the public",
+   "Relay tenant maintenance requests to Energy & Asset Management and track them to completion"
+  ]
+ },
+ {
+  "title": "DFW International Airport: IOC Senior Specialist / IOC Specialist",
+  "addr": "2400 Aviation Drive, DFW Airport, TX 75261 · 972-973-1100",
+  "bullets": [
+   "Managed airport work orders in a 24/7 operations call center, routing and tracking requests to completion",
+   "Provided customer service to passengers, tenants and airport partners by phone, chat, email and the SeeSay Airport app",
+   "Liaised with other airport departments during irregular operations (IROPS) to keep the airport running",
+   "Coordinated with Airfield Operations during deicing and winter weather events",
+   "Communicated with the Department of Public Safety, the Emergency Operations Center (EOC) and Bridge Managers to maintain situational awareness and support incident response",
+   "Documented requests, incidents and actions accurately for follow-up and reporting"
+  ]
+ },
+ {
+  "title": "Cranky Concierge: Travel Coordinator",
+  "addr": "PO Box 17982, Long Beach, CA 90807 · 747-200-4200",
+  "bullets": [
+   "Managed inbound client emails and phone calls promptly and professionally",
+   "Served as the first point of contact for clients, explaining services and pricing",
+   "Set up new trips and onboarded clients for the Travel Planning team",
+   "Processed refunds, filed for compensation and handled other pre- and post-travel administrative tasks",
+   "Assisted with travel planning, including quoting travel insurance, purchasing seat assignments and issuing tickets",
+   "Stayed calm and professional with stressed or upset clients while making sure information reached the right team member quickly"
+  ]
+ },
+ {
+  "title": "Abby's Catering: Flight Coordinator",
+  "addr": "2700 Greens Rd., Ste. J500, Houston, TX 77032 · 281-442-8120",
+  "bullets": [
+   "Coordinated daily inflight catering delivery for assigned flights, meeting customer requirements, quality standards and departure times",
+   "Performed pre-flight checks using customer and internal checklists, and ensured correct meal counts while minimizing over-provisioning",
+   "Assisted drivers with aircraft loading, verified stowage positions and handed over to the aircraft crew",
+   "Obtained crew signatures on delivery notes and passed them, along with sales data, to the account manager",
+   "Produced daily delivery reports, worksheets, labels and production sheets for the production departments",
+   "Relayed customer operational communications to affected departments with urgency and tracked follow-up",
+   "Monitored hygiene, quality and safety standards, including daily CCP6 reports, bacterial analysis requests and spill kit readiness",
+   "Managed deadhead packing, equipment balance and physical inventory support",
+   "Created and delivered new-hire training, documented training progress and submitted sign-off sheets to HR",
+   "Managed daily team scheduling to keep overtime under control"
+  ]
+ },
+ {
+  "title": "Direct Interactions: Customer Service Representative (Unemployment Insurance Claims)",
+  "addr": "701 5th Ave., Ste. 4200, Seattle, WA 98104 · 833-972-4162",
+  "bullets": [
+   "Answered high-volume inbound calls and assisted customers with unemployment insurance claims",
+   "Researched and resolved complex issues across multiple databases and applications at once",
+   "Maintained composure and professionalism in escalated, high-pressure situations",
+   "Worked accurately and efficiently in a fast-paced remote environment, handling multiple responsibilities at once"
+  ]
+ },
+ {
+  "title": "JetBlue Airways: Inflight Crewmember (Flight Attendant)",
+  "addr": "27-01 Queens Plaza N., Long Island City, NY 11101 · 718-286-7900",
+  "bullets": [
+   "Ensured the safety and security of passengers and crew in accordance with FAA Part 121 regulations and company procedures",
+   "Conducted pre-flight safety checks of emergency equipment and cabin readiness, and briefed passengers on safety procedures",
+   "Enforced federal regulations, including seatbelt, carry-on and electronic device requirements",
+   "Responded to in-flight emergencies, medical events and security situations, and led evacuation procedures when required",
+   "Delivered high-quality customer service, including cabin service and assistance to passengers with special needs",
+   "Worked as part of a crew, maintaining clear communication with the flight deck"
+  ]
+ },
+ {
+  "title": "JetBlue Airways: Inflight Service Coach (specialized Flight Attendant role)",
+  "addr": "27-01 Queens Plaza N., Long Island City, NY 11101 · 718-286-7900",
+  "bullets": [
+   "Accompanied newly trained flight attendants on their first live flights as their Initial Operating Experience (IOE) coach, providing hands-on, real-world training",
+   "Evaluated and qualified new crewmembers against a quality assurance checklist maintained by the Training Department and other inflight crewmembers",
+   "Coached new hires on FAA Part 121 safety procedures, emergency equipment, company policies and customer service standards",
+   "Gave constructive, timely feedback and documented each new hire's progress",
+   "Completed additional annual coach training on top of annual flight attendant recurrent training",
+   "Kept all standard flight attendant duties and safety responsibilities while coaching"
+  ]
+ }
+];
+function whText(h, withHead) { return (withHead ? h.title + "\n" + h.addr + "\n" : "") + h.bullets.map((b) => "• " + b).join("\n"); }
+function renderWorkHistory() {
+  $("#whbody").innerHTML = WORK_HISTORY.map((h, i) => `<div class="whjob">
+    <div class="whhead"><b>${esc(h.title)}</b>
+      <button class="btn ghost" data-act="whcopy" data-i="${i}" data-m="all">Copy all</button>
+      <button class="btn ghost" data-act="whcopy" data-i="${i}" data-m="bullets">Copy bullets</button></div>
+    <div class="whaddr" data-act="whcopy" data-i="${i}" data-m="addr" title="Click to copy">${esc(h.addr)}</div>
+    <ul>${h.bullets.map((b, k) => `<li data-act="whcopy" data-i="${i}" data-m="b${k}" title="Click to copy">${esc(b)}</li>`).join("")}</ul></div>`).join("");
+}
+async function copyText(text, msg) {
+  try { await navigator.clipboard.writeText(text); }
+  catch { const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch {} ta.remove(); }
+  toast(msg);
+}
+function whCopy(i, m) {
+  const h = WORK_HISTORY[i];
+  if (m === "all") return copyText(whText(h, true), "Copied " + h.title);
+  if (m === "bullets") return copyText(whText(h, false), "Copied the bullets");
+  if (m === "addr") return copyText(h.addr, "Copied the address and phone");
+  copyText(h.bullets[+m.slice(1)], "Copied that line");
+}
+
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("[data-act],[data-f]"); if (!t) return;
   if (t.dataset.f) { filter = t.dataset.f; return render(); }
   const { act, id, kind } = t.dataset;
+  if (act === "whcopy") return whCopy(+t.dataset.i, t.dataset.m);
+  if (act === "whall") return copyText(WORK_HISTORY.map((h) => whText(h, true)).join("\n\n"), "Copied all work history");
   if (act === "mdl") downloadMaster();
   else if (act === "mup") pickMaster();
   else if (act === "pass") { await update(id, { status: "Not a fit" }); render(); toast("Moved to the Not a fit tab"); }
@@ -419,6 +555,7 @@ $("#csv").onchange = async (e) => {
 };
 
 (async () => { try { await api("/seed", { method: "POST" }); jobs = await (await api("/jobs")).json(); master = await (await api("/master")).json(); } catch (e) { toast("Could not load: " + e.message); } render(); renderMaster(); })();
+renderWorkHistory();
 </script>
 </body>
 </html>
